@@ -7,7 +7,7 @@ import { registrarEnvio, ORIGEN } from "@/lib/envios";
 import { TIENDAS } from "@/lib/peru-ubigeo";
 import {
   MESES, paraBuscar, telefonoLegible, enlaceWhatsApp, haceCuanto, telefonoEsValido,
-  nombreDeTrato,
+  nombreDeTrato, textoCatalogoBase,
 } from "@/lib/formato";
 import { veTodasLasTiendas, puedeEditar, puedeEnviarWhatsApp } from "@/lib/permisos";
 import { BotonWhatsApp } from "@/components/ModoWhatsApp";
@@ -21,7 +21,7 @@ import {
 // Se saluda por el nombre de pila, igual que en cumpleaños y campañas: "Hola
 // ALBINA GOYA PAYANO CHAGUA" se lee como un formulario, no como un mensaje.
 const textoCatalogo = (c) =>
-  `Hola ${nombreDeTrato(c) || c.nombre} 🎄 Te compartimos nuestro nuevo catálogo navideño con las últimas novedades y promociones de la temporada. Del 1 al 24 de diciembre llévate un 20% de descuento en la segunda prenda de menor precio, acumulable en toda la tienda. ¡Esperamos que te encante y que tengas unas lindas fiestas! 🎁`;
+  textoCatalogoBase().replace("{nombre}", nombreDeTrato(c) || c.nombre);
 
 export default function PaginaCatalogos() {
   return (

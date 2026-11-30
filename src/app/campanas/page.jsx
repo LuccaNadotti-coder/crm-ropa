@@ -6,7 +6,7 @@ import { traerTodas } from "@/lib/db";
 import { TIENDAS } from "@/lib/peru-ubigeo";
 import {
   MESES, paraBuscar, telefonoLegible, enlaceWhatsApp, diaYMes, telefonoEsValido,
-  nombreDeTrato,
+  nombreDeTrato, textoCatalogoBase,
 } from "@/lib/formato";
 import {
   TOPE_DIARIO, enviosDeHoyPorTienda, registrarEnvio, restantesHoy,
@@ -38,7 +38,8 @@ const PLANTILLAS = [
   {
     id: "catalogo",
     nombre: "Catálogo del mes",
-    texto: "Hola {nombre} 🎄 Te compartimos nuestro nuevo catálogo navideño con las últimas novedades y promociones de la temporada. Del 1 al 24 de diciembre llévate un 20% de descuento en la segunda prenda de menor precio, acumulable en toda la tienda. ¡Esperamos que te encante y que tengas unas lindas fiestas! 🎁",
+    // Se lee al usarla: cambia sola a la versión navideña y vuelve el 25 de dic.
+    get texto() { return textoCatalogoBase(); },
   },
   {
     id: "promocion",

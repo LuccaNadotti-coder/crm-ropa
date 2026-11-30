@@ -198,3 +198,18 @@ export function nombreDeTrato(cliente) {
     .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
     .join(" ");
 }
+
+/**
+ * Texto de "te compartimos nuestro catálogo", con {nombre} por reemplazar.
+ *
+ * Del 15 de noviembre al 24 de diciembre (día de Lima) sale la versión
+ * navideña con el 20% en la segunda prenda; el 25 vuelve sola al texto de
+ * siempre, sin tener que tocar nada. Si cambia la promo, se edita aquí.
+ */
+export function textoCatalogoBase(fecha = new Date()) {
+  const mesDia = (diaEnLima(fecha) || "").slice(5); // "MM-DD"
+  const navidad = mesDia >= "11-15" && mesDia <= "12-24";
+  return navidad
+    ? "Hola {nombre} 🎄 Te compartimos nuestro nuevo catálogo navideño con las últimas novedades y promociones de la temporada. Del 1 al 24 de diciembre llévate un 20% de descuento en la segunda prenda de menor precio, acumulable en toda la tienda. ¡Esperamos que te encante y que tengas unas lindas fiestas! 🎁"
+    : "Hola {nombre}, te compartimos nuestro nuevo catálogo con las últimas novedades y promociones. ¡Esperamos que te encante! 🛍️";
+}
