@@ -38,7 +38,7 @@ const PLANTILLAS = [
   {
     id: "catalogo",
     nombre: "Catálogo del mes",
-    texto: "Hola {nombre}, te compartimos nuestro nuevo catálogo con las últimas novedades y promociones. ¡Esperamos que te encante! 🛍️",
+    texto: "Hola {nombre} 🎄 Te compartimos nuestro nuevo catálogo navideño con las últimas novedades y promociones de la temporada. Del 1 al 24 de diciembre llévate un 20% de descuento en la segunda prenda de menor precio, acumulable en toda la tienda. ¡Esperamos que te encante y que tengas unas lindas fiestas! 🎁",
   },
   {
     id: "promocion",
