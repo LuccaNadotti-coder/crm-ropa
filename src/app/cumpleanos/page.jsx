@@ -1,12 +1,13 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ConDiaLima } from "@/lib/useDiaLima";
 import { supabase } from "@/lib/supabase";
 import { traerTodas, existeColumna } from "@/lib/db";
-import { registrarEnvio, ORIGEN, fechaHoyLima } from "@/lib/envios";
+import { registrarEnvio, ORIGEN } from "@/lib/envios";
 import { TIENDAS } from "@/lib/peru-ubigeo";
 import {
-  paraBuscar, diaYMes, edadDesde, enlaceWhatsApp, telefonoEsValido, nombreDeTrato,
+  paraBuscar, ordenarCumpleanos, diaYMes, edadDesde, enlaceWhatsApp, telefonoEsValido, nombreDeTrato,
   saludoDelDia,
 } from "@/lib/formato";
 import { veTodasLasTiendas, puedeEditar, puedeEnviarWhatsApp } from "@/lib/permisos";
@@ -45,30 +46,31 @@ function agradecimiento(genero) {
 export default function PaginaCumpleanos() {
   return (
     <Marco titulo="Cumpleaños" descripcion="Saluda a tiempo y registra lo que ya enviaste.">
-      {(perfil) => <Contenido perfil={perfil} />}
+      {(perfil) => <ConDiaLima>{(diaLima) => <Contenido perfil={perfil} diaLima={diaLima} />}</ConDiaLima>}
     </Marco>
   );
 }
 
-function Contenido({ perfil }) {
+function Contenido({ perfil, diaLima }) {
   const avisos = useAvisos();
   const verTodo = veTodasLasTiendas(perfil);
   const puedeMarcar = puedeEditar(perfil);
   const mandarWhatsApp = puedeEnviarWhatsApp(perfil);
 
-  const [clientes, setClientes] = useState([]);
+  const [filas, setClientes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [rango, setRango] = useState("semana");
   const [busqueda, setBusqueda] = useState("");
   const [filtroTienda, setFiltroTienda] = useState("");
   const [marcandoId, setMarcandoId] = useState(null);
 
-  const anio = new Date().getFullYear();
+  const anio = Number(diaLima.slice(0, 4));
+  const clientes = useMemo(() => ordenarCumpleanos(filas, diaLima), [filas, diaLima]);
 
   const cargar = async () => {
     try {
       const data = await traerTodas(() =>
-        supabase.from("vista_cumpleanos").select("*").order("dias_faltantes").order("id")
+        supabase.from("vista_cumpleanos").select("*").order("id")
       );
       setClientes(data);
     } catch (e) {
@@ -95,7 +97,7 @@ function Contenido({ perfil }) {
     const campoFecha = campo === "saludo_cumple_anio" ? "saludo_cumple_fecha" : "promo_enviada_fecha";
     const yaHecho = cliente[campo] === anio;
     const nuevo = yaHecho ? null : anio;
-    const nuevaFecha = yaHecho ? null : fechaHoyLima();
+    const nuevaFecha = yaHecho ? null : diaLima;
     setMarcandoId(cliente.id + campo);
 
     const cambio = { [campo]: nuevo };
@@ -198,9 +200,10 @@ function Contenido({ perfil }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtrados.map((c) => (
             <TarjetaCumple
-              key={c.id}
+              key={c.id + diaLima}
               cliente={c}
               anio={anio}
+              diaLima={diaLima}
               verTodo={verTodo}
               puedeMarcar={puedeMarcar}
               mandarWhatsApp={mandarWhatsApp}
@@ -214,10 +217,10 @@ function Contenido({ perfil }) {
   );
 }
 
-function TarjetaCumple({ cliente: c, anio, verTodo, puedeMarcar, mandarWhatsApp, marcandoId, onMarcar }) {
+function TarjetaCumple({ cliente: c, diaLima, anio, verTodo, puedeMarcar, mandarWhatsApp, marcandoId, onMarcar }) {
   const avisos = useAvisos();
   const esHoy = c.dias_faltantes === 0;
-  const edad = edadDesde(c.fecha_nacimiento);
+  const edad = edadDesde(c.fecha_nacimiento, diaLima);
   const cumpleAnios = edad != null ? edad + (esHoy ? 0 : 1) : null;
 
   // En el mensaje va el nombre de pila, no el completo en mayúsculas: queda
@@ -272,7 +275,7 @@ En Sfida estamos celebrando por adelantado tu cumpleaños 🎉 y queremos regala
    */
   const anotarEnvio = async () => {
     const campo = esHoy ? "saludo_cumple_anio" : "promo_enviada_anio";
-    const anotado = await registrarEnvio(c, esHoy ? ORIGEN.CUMPLE_SALUDO : ORIGEN.CUMPLE_CUPON);
+    const anotado = await registrarEnvio(c, esHoy ? ORIGEN.CUMPLE_SALUDO : ORIGEN.CUMPLE_CUPON, diaLima);
     if (!anotado) {
       avisos.error("El WhatsApp se abrió, pero no se pudo anotar en Reportes. Avisa al administrador.");
     }

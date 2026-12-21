@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ConDiaLima } from "@/lib/useDiaLima";
 import { supabase } from "@/lib/supabase";
 import { traerTodas } from "@/lib/db";
-import { MESES, diaYMes, diaEnLima } from "@/lib/formato";
+import { MESES, diasHastaCumple, diaYMes, diaEnLima } from "@/lib/formato";
 import { veTodasLasTiendas, puedeEditar } from "@/lib/permisos";
 import Marco from "@/components/Marco";
 import {
@@ -26,19 +27,17 @@ export default function Resumen() {
         ) : null
       }
     >
-      {(perfil) => <Contenido perfil={perfil} />}
+      {(perfil) => <ConDiaLima>{(diaLima) => <Contenido perfil={perfil} diaLima={diaLima} />}</ConDiaLima>}
     </Marco>
   );
 }
 
-function Contenido({ perfil }) {
+function Contenido({ perfil, diaLima }) {
   const [clientes, setClientes] = useState([]);
   const [enviosMes, setEnviosMes] = useState({});
   const [cargando, setCargando] = useState(true);
 
-  const hoy = new Date();
-  const anio = hoy.getFullYear();
-  const mes = hoy.getMonth() + 1;
+  const [anio, mes] = diaLima.split("-").map(Number);
   const verTodo = veTodasLasTiendas(perfil);
 
   useEffect(() => {
@@ -69,18 +68,8 @@ function Contenido({ perfil }) {
 
   const conCatalogo = clientes.filter((c) => enviosMes[c.id]).length;
 
-  // Cumpleaños: se compara día y mes ignorando el año de nacimiento.
-  const diasHasta = (fecha) => {
-    if (!fecha) return null;
-    const [, m, d] = String(fecha).slice(0, 10).split("-").map(Number);
-    const base = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
-    let proximo = new Date(hoy.getFullYear(), m - 1, d);
-    if (proximo < base) proximo = new Date(hoy.getFullYear() + 1, m - 1, d);
-    return Math.round((proximo - base) / 86400000);
-  };
-
   const cumpleProximos = clientes
-    .map((c) => ({ ...c, dias: diasHasta(c.fecha_nacimiento) }))
+    .map((c) => ({ ...c, dias: diasHastaCumple(c.fecha_nacimiento, diaLima) }))
     .filter((c) => c.dias !== null && c.dias <= 7)
     .sort((a, b) => a.dias - b.dias);
 

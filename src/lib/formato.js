@@ -84,14 +84,36 @@ export function diaYMes(iso) {
   return `${Number(d)} ${MESES_CORTOS[Number(m) - 1]}`;
 }
 
-export function edadDesde(iso) {
+// UTC solo para aritmética de fechas. El 29/2 pasa al 1/3 en años comunes.
+export function cumpleEnAnio(iso, anio) {
   if (!iso) return null;
-  const [a, m, d] = String(iso).slice(0, 10).split("-").map(Number);
-  if (!a) return null;
-  const hoy = new Date();
-  let edad = hoy.getFullYear() - a;
-  const cumpleEsteAnio = new Date(hoy.getFullYear(), m - 1, d);
-  if (hoy < cumpleEsteAnio) edad--;
+  const [, m, d] = String(iso).slice(0, 10).split("-").map(Number);
+  return m && d ? Date.UTC(anio, m - 1, d) : null;
+}
+
+export function diasHastaCumple(iso, diaLima) {
+  const anio = Number(diaLima.slice(0, 4));
+  const hoy = Date.parse(diaLima);
+  let proximo = cumpleEnAnio(iso, anio);
+  if (proximo === null) return null;
+  if (proximo < hoy) proximo = cumpleEnAnio(iso, anio + 1);
+  return (proximo - hoy) / 86400000;
+}
+
+export function ordenarCumpleanos(filas, diaLima) {
+  return filas
+    .map((c) => ({ ...c, dias_faltantes: diasHastaCumple(c.fecha_nacimiento, diaLima) }))
+    .filter((c) => c.dias_faltantes !== null)
+    .sort((a, b) => a.dias_faltantes - b.dias_faltantes);
+}
+
+export function edadDesde(iso, diaLima = diaEnLima(new Date())) {
+  const nacimiento = Number(String(iso).slice(0, 4));
+  const anio = Number(diaLima.slice(0, 4));
+  const cumple = cumpleEnAnio(iso, anio);
+  if (!nacimiento || cumple === null) return null;
+  let edad = anio - nacimiento;
+  if (Date.parse(diaLima) < cumple) edad--;
   return edad >= 0 && edad < 130 ? edad : null;
 }
 

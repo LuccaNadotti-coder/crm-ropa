@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ConDiaLima } from "@/lib/useDiaLima";
 import { supabase } from "@/lib/supabase";
 import { traerTodas } from "@/lib/db";
 import { TIENDAS } from "@/lib/peru-ubigeo";
-import { MESES, MESES_CORTOS, fechaCortaEnLima, diaEnLima, telefonoEsValido } from "@/lib/formato";
-import { enviosEntre, fechaHoyLima, ORIGEN } from "@/lib/envios";
+import { cumpleEnAnio, diasHastaCumple, MESES, MESES_CORTOS, fechaCortaEnLima, diaEnLima, telefonoEsValido } from "@/lib/formato";
+import { enviosEntre, ORIGEN } from "@/lib/envios";
 import { veTodasLasTiendas } from "@/lib/permisos";
 import { descargarArchivo } from "@/lib/portapapeles";
 import { construirDashboardHtml } from "@/lib/dashboard-export";
@@ -20,25 +21,9 @@ import {
 export default function PaginaReportes() {
   return (
     <Marco titulo="Reportes" descripcion="Altas por mes, por tienda y por asesora.">
-      {(perfil) => <Contenido perfil={perfil} />}
+      {(perfil) => <ConDiaLima>{(diaLima) => <Contenido perfil={perfil} diaLima={diaLima} />}</ConDiaLima>}
     </Marco>
   );
-}
-
-/**
- * Días que faltan para el próximo cumpleaños, ignorando el año de nacimiento.
- * Se parte el texto a mano porque new Date("1990-04-23") se interpreta en UTC
- * y en Perú (UTC-5) daría el día anterior.
- */
-function diasHastaCumple(fecha) {
-  if (!fecha) return null;
-  const [, m, d] = String(fecha).slice(0, 10).split("-").map(Number);
-  if (!m || !d) return null;
-  const hoy = new Date();
-  const base = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
-  let proximo = new Date(hoy.getFullYear(), m - 1, d);
-  if (proximo < base) proximo = new Date(hoy.getFullYear() + 1, m - 1, d);
-  return Math.round((proximo - base) / 86400000);
 }
 
 /* ------------------------------------------------- Rango de fechas */
@@ -69,14 +54,10 @@ function diaDe(timestamp) {
  * sobre la base. Está también acá para que los números salgan bien aunque ese
  * script no se haya corrido.
  */
-function estimarFecha(cliente) {
-  const nac = cliente.fecha_nacimiento;
-  if (!nac) return null;
-  const [, m, d] = String(nac).slice(0, 10).split("-");
-  if (!m || !d) return null;
-  const hoy = fechaHoyLima();
-  const esteAnio = `${hoy.slice(0, 4)}-${m}-${d}`;
-  return esteAnio <= hoy ? esteAnio : hoy;
+function estimarFecha(cliente, hoy) {
+  const cumple = cumpleEnAnio(cliente.fecha_nacimiento, Number(hoy.slice(0, 4)));
+  if (cumple === null) return null;
+  return cumple <= Date.parse(hoy) ? new Date(cumple).toISOString().slice(0, 10) : hoy;
 }
 
 /**
@@ -88,16 +69,14 @@ const ATAJOS = [
   {
     id: "mes",
     etiqueta: "Este mes",
-    calcular: () => {
-      const h = new Date();
+    calcular: (h) => {
       return { desde: comoIso(new Date(h.getFullYear(), h.getMonth(), 1)), hasta: comoIso(h) };
     },
   },
   {
     id: "mesPrevio",
     etiqueta: "Mes pasado",
-    calcular: () => {
-      const h = new Date();
+    calcular: (h) => {
       return {
         desde: comoIso(new Date(h.getFullYear(), h.getMonth() - 1, 1)),
         hasta: comoIso(new Date(h.getFullYear(), h.getMonth(), 0)),
@@ -107,22 +86,20 @@ const ATAJOS = [
   {
     id: "30dias",
     etiqueta: "Últimos 30 días",
-    calcular: () => {
-      const h = new Date();
+    calcular: (h) => {
       return { desde: comoIso(new Date(h.getFullYear(), h.getMonth(), h.getDate() - 29)), hasta: comoIso(h) };
     },
   },
   {
     id: "anio",
     etiqueta: "Este año",
-    calcular: () => {
-      const h = new Date();
+    calcular: (h) => {
       return { desde: comoIso(new Date(h.getFullYear(), 0, 1)), hasta: comoIso(h) };
     },
   },
 ];
 
-function Contenido({ perfil }) {
+function Contenido({ perfil, diaLima }) {
   const avisos = useAvisos();
   const verTodo = veTodasLasTiendas(perfil);
 
@@ -134,8 +111,10 @@ function Contenido({ perfil }) {
   const [armandoDashboard, setArmandoDashboard] = useState(false);
 
   // Rango del reporte de cumpleaños y altas. Arranca en el mes en curso.
-  const [desde, setDesde] = useState(() => ATAJOS[0].calcular().desde);
-  const [hasta, setHasta] = useState(() => fechaHoyLima());
+  const [inicio, setDesde] = useState(null);
+  const desde = inicio ?? diaLima.slice(0, 7) + "-01";
+  const [fin, setHasta] = useState(null);
+  const hasta = fin ?? diaLima;
   const [envios, setEnvios] = useState([]);
   const [cargandoEnvios, setCargandoEnvios] = useState(true);
   const [exportandoRango, setExportandoRango] = useState(false);
@@ -202,7 +181,7 @@ function Contenido({ perfil }) {
     ];
   }, [enviosEnAlcance]);
 
-  const anioActual = new Date().getFullYear();
+  const anioActual = Number(diaLima.slice(0, 4));
 
   /**
    * Cuántos clientes recibieron su saludo / su invitación en el rango.
@@ -246,7 +225,7 @@ function Contenido({ perfil }) {
     enAlcance.forEach((c) => {
       if (c[campoAnio] !== anioActual) return;
       const guardada = c[campoFecha] ? String(c[campoFecha]).slice(0, 10) : null;
-      const fecha = guardada || estimarFecha(c);
+      const fecha = guardada || estimarFecha(c, diaLima);
       if (!fecha) { if (!info.has(c.id)) sinFecha++; return; }
       if (fecha < desde || fecha > hasta) return;
       if (info.has(c.id)) return;   // ya lo contó el botón verde, es la misma persona
@@ -270,12 +249,12 @@ function Contenido({ perfil }) {
   const saludoResumen = useMemo(
     () => contarCumple(saludos, "saludo_cumple_anio", "saludo_cumple_fecha"),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saludos, enAlcance, desde, hasta, anioActual]
+    [saludos, enAlcance, desde, hasta, anioActual, diaLima]
   );
   const cuponResumen = useMemo(
     () => contarCumple(cupones, "promo_enviada_anio", "promo_enviada_fecha"),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cupones, enAlcance, desde, hasta, anioActual]
+    [cupones, enAlcance, desde, hasta, anioActual, diaLima]
   );
 
   const saludosPersonas = saludoResumen.enRango;
@@ -318,7 +297,7 @@ function Contenido({ perfil }) {
     if (claves.length === 0) return [];
 
     const [aIni, mIni] = claves[0].split("-").map(Number);
-    const hoy = new Date();
+    const hoy = new Date(diaLima + "T12:00:00");
     const salida = [];
     let a = aIni, m = mIni;
     while (a < hoy.getFullYear() || (a === hoy.getFullYear() && m <= hoy.getMonth() + 1)) {
@@ -333,7 +312,7 @@ function Contenido({ perfil }) {
       if (m > 12) { m = 1; a++; }
     }
     return salida.slice(-12);
-  }, [enAlcance]);
+  }, [enAlcance, diaLima]);
 
   const mesActivo = mesSel || serie[serie.length - 1]?.clave || null;
   const indiceActivo = serie.findIndex((s) => s.clave === mesActivo);
@@ -517,7 +496,7 @@ function Contenido({ perfil }) {
 
       const catalogoEnviado = enAlcance.filter((c) => conCatalogo.has(c.id)).length;
       const cumpleSemana = enAlcance.filter((c) => {
-        const d = diasHastaCumple(c.fecha_nacimiento);
+        const d = diasHastaCumple(c.fecha_nacimiento, diaLima);
         return d !== null && d <= 7;
       }).length;
       const telefonosMalos = enAlcance.filter((c) => !telefonoEsValido(c.telefono)).length;
@@ -617,7 +596,7 @@ function Contenido({ perfil }) {
   const diasDelMes = (() => {
     if (!mesActivo) return 30;
     const [a, m] = mesActivo.split("-").map(Number);
-    const hoy = new Date();
+    const hoy = new Date(diaLima + "T12:00:00");
     if (a === hoy.getFullYear() && m === hoy.getMonth() + 1) return hoy.getDate();
     return new Date(a, m, 0).getDate();
   })();
@@ -702,7 +681,7 @@ function Contenido({ perfil }) {
             {ATAJOS.map((a) => (
               <button
                 key={a.id}
-                onClick={() => { const r = a.calcular(); setDesde(r.desde); setHasta(r.hasta); }}
+                onClick={() => { const r = a.calcular(new Date(diaLima + "T12:00:00")); setDesde(r.desde); setHasta(r.hasta); }}
                 className="rounded-lg border border-borde px-3 py-1.5 text-[13px] font-semibold text-ink-mute hover:bg-cream"
               >
                 {a.etiqueta}

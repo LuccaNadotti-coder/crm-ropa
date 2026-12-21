@@ -70,7 +70,7 @@ export async function enviosDeHoyPorTienda() {
  * Nunca lanza: si falla el registro no tiene sentido interrumpir al usuario,
  * que ya abrió la conversación. Devuelve false para poder avisar.
  */
-export async function registrarEnvio(cliente, origen = ORIGEN.CAMPANA) {
+export async function registrarEnvio(cliente, origen = ORIGEN.CAMPANA, fecha = fechaHoyLima()) {
   const fila = {
     cliente_id: cliente.id,
     tienda: cliente.tienda || "Sin tienda",
@@ -83,7 +83,7 @@ export async function registrarEnvio(cliente, origen = ORIGEN.CAMPANA) {
   // con lo que la tienda recordaba haber mandado.
   const { error } = await supabase
     .from("envios_whatsapp")
-    .insert([{ ...fila, fecha: fechaHoyLima() }]);
+    .insert([{ ...fila, fecha }]);
   if (!error) return true;
 
   // Si la base no deja escribir esa columna (por ejemplo, porque la calcula
