@@ -27,3 +27,36 @@ export function estadoCupo(usados) {
     nivel: usados >= TOPE_DIARIO ? "pausa" : usados >= TOPE_DIARIO * 0.8 ? "alerta" : "normal",
   };
 }
+
+/**
+ * De dónde salió cada WhatsApp. Se guarda en la columna "origen" y es lo que
+ * después separa los reportes.
+ *
+ * CUMPLE_ANTIGUO es el valor que se usaba antes de separar saludo y cupón: en
+ * esas filas no se puede saber cuál de los dos se mandó, así que los reportes
+ * las muestran aparte en vez de sumarlas a uno de los dos.
+ */
+export const ORIGEN = {
+  CAMPANA: "campana",
+  CATALOGO: "catalogo",
+  CUMPLE_SALUDO: "cumpleanos_saludo",
+  CUMPLE_CUPON: "cumpleanos_cupon",
+  CUMPLE_ANTIGUO: "cumpleanos",
+};
+
+export function resumenMes(filas, dia) {
+  const desde = dia.slice(0, 7) + "-01";
+  const r = { total: 0, catalogos: 0, saludos: 0, cupones: 0, sinDetalle: 0, campanas: 0 };
+  for (const { fecha, origen } of filas) {
+    if (fecha < desde || fecha > dia) continue;
+    r.total++;
+    switch (origen) {
+      case ORIGEN.CATALOGO: r.catalogos++; break;
+      case ORIGEN.CUMPLE_SALUDO: r.saludos++; break;
+      case ORIGEN.CUMPLE_CUPON: r.cupones++; break;
+      case ORIGEN.CUMPLE_ANTIGUO: r.sinDetalle++; break;
+      case ORIGEN.CAMPANA: r.campanas++; break;
+    }
+  }
+  return { ...r, cumpleanos: r.saludos + r.cupones + r.sinDetalle };
+}

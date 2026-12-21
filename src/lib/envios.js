@@ -3,24 +3,19 @@
 import { supabase } from "./supabase";
 import { traerTodas } from "./db";
 
-import { TOPE_DIARIO, contarPorTienda } from "./cupo";
-export { TOPE_DIARIO };
+import { ORIGEN, TOPE_DIARIO, contarPorTienda } from "./cupo";
+export { ORIGEN, TOPE_DIARIO };
 
-/**
- * De dónde salió cada WhatsApp. Se guarda en la columna "origen" y es lo que
- * después separa los reportes.
- *
- * CUMPLE_ANTIGUO es el valor que se usaba antes de separar saludo y cupón: en
- * esas filas no se puede saber cuál de los dos se mandó, así que los reportes
- * las muestran aparte en vez de sumarlas a uno de los dos.
- */
-export const ORIGEN = {
-  CAMPANA: "campana",
-  CATALOGO: "catalogo",
-  CUMPLE_SALUDO: "cumpleanos_saludo",
-  CUMPLE_CUPON: "cumpleanos_cupon",
-  CUMPLE_ANTIGUO: "cumpleanos",
-};
+export async function aperturasCupo(dia, tiendas, anteriores) {
+  const inicio = dia.slice(0, 7) + "-01";
+  if (anteriores && inicio === dia) return [];
+  return traerTodas(() => {
+    const consulta = supabase.from("envios_whatsapp")
+      .select("fecha, tienda, origen").in("tienda", tiendas);
+    const periodo = anteriores ? consulta.gte("fecha", inicio).lt("fecha", dia) : consulta.eq("fecha", dia);
+    return periodo.order("fecha").order("tienda").order("origen");
+  });
+}
 
 /**
  * Fecha de hoy en Lima, como "YYYY-MM-DD".

@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { TIENDAS } from "@/lib/peru-ubigeo";
-import { estadoCupo, tiendasCupo, TOPE_DIARIO } from "@/lib/cupo";
-import { enviosDeHoyPorTienda, registrarEnvio } from "@/lib/envios";
+import { contarPorTienda, resumenMes, estadoCupo, tiendasCupo, TOPE_DIARIO } from "@/lib/cupo";
+import { aperturasCupo, registrarEnvio } from "@/lib/envios";
 import { useAvisos } from "./Avisos";
 
 export function useRegistroDiario(dia) {
@@ -26,29 +26,48 @@ export default function CupoDiario({ perfil, filtro, dia, revision }) {
   return <Conteo key={JSON.stringify([dia, tiendas])} dia={dia} tiendas={tiendas} revision={revision} />;
 }
 
-function Conteo({ dia, tiendas, revision }) {
+function useAperturas(dia, tiendas, anteriores, revision) {
   const [conteo, guardar] = useState(null);
 
   useEffect(() => {
     let solicitud = 0;
+    let ultimaCarga = 0;
     async function cargar() {
       const id = ++solicitud;
       try {
-        const datos = await enviosDeHoyPorTienda(dia, tiendas);
-        if (id === solicitud) guardar(datos);
+        const datos = await aperturasCupo(dia, tiendas, anteriores);
+        if (id === solicitud) {
+          ultimaCarga = Date.now();
+          guardar(datos);
+        }
       } catch {
         if (id === solicitud) guardar(false);
       }
     }
+    function alVolver() {
+      // Volver de WhatsApp no requiere releer los días anteriores en cada apertura.
+      if (!anteriores || Date.now() - ultimaCarga >= 60000) cargar();
+    }
     cargar();
     const timer = setInterval(cargar, 60000);
-    window.addEventListener("focus", cargar);
+    window.addEventListener("focus", alVolver);
     return () => {
       solicitud++;
       clearInterval(timer);
-      window.removeEventListener("focus", cargar);
+      window.removeEventListener("focus", alVolver);
     };
-  }, [dia, tiendas, revision]);
+  }, [dia, tiendas, anteriores, revision]);
+  return conteo;
+}
+
+function Conteo({ dia, tiendas, revision }) {
+  const hoy = useAperturas(dia, tiendas, false, revision);
+  const anteriores = useAperturas(dia, tiendas, true);
+  const conteo = hoy && contarPorTienda(hoy);
+  const mes = hoy && anteriores && resumenMes([...anteriores, ...hoy], dia);
+  const periodo = new Intl.DateTimeFormat("es-PE", {
+    month: "long", year: "numeric", timeZone: "UTC",
+  }).format(new Date(dia));
 
   return (
     <section className="carta mb-5 p-4" aria-label="Cupo diario por tienda">
@@ -84,6 +103,20 @@ function Conteo({ dia, tiendas, revision }) {
           })}
         </div>
       )}
+      <div className="mt-3 border-t border-borde pt-2 text-xs tabular-nums">
+        <strong>Aperturas · {periodo} hasta hoy ({Number(dia.slice(8))}, Lima)</strong>
+        {mes ? (
+          <span> · Total <strong>{mes.total}</strong> · Catálogos {mes.catalogos}
+            {" · "}Cumpleaños {mes.cumpleanos} (saludos {mes.saludos}, cupones {mes.cupones}
+            {mes.sinDetalle > 0 && `, sin detalle ${mes.sinDetalle}`})
+            {" · "}Campañas {mes.campanas}
+          </span>
+        ) : (
+          <span role="status">{hoy === false || anteriores === false
+            ? " · No se pudo cargar el mes. Se reintentará automáticamente."
+            : " · Cargando…"}</span>
+        )}
+      </div>
     </section>
   );
 }
