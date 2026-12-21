@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ConDiaLima } from "@/lib/useDiaLima";
 import { supabase } from "@/lib/supabase";
 import { traerTodas, existeColumna } from "@/lib/db";
-import { registrarEnvio, ORIGEN } from "@/lib/envios";
+import CupoDiario, { useRegistroDiario } from "@/components/CupoDiario";
+import { ORIGEN } from "@/lib/envios";
 import { TIENDAS } from "@/lib/peru-ubigeo";
 import {
   paraBuscar, ordenarCumpleanos, diaYMes, edadDesde, enlaceWhatsApp, telefonoEsValido, nombreDeTrato,
@@ -61,6 +62,7 @@ function Contenido({ perfil, diaLima }) {
   const [cargando, setCargando] = useState(true);
   const [rango, setRango] = useState("semana");
   const [busqueda, setBusqueda] = useState("");
+  const { registrar, revision } = useRegistroDiario(diaLima);
   const [filtroTienda, setFiltroTienda] = useState("");
   const [marcandoId, setMarcandoId] = useState(null);
 
@@ -150,6 +152,8 @@ function Contenido({ perfil, diaLima }) {
         />
       </div>
 
+      <CupoDiario perfil={perfil} filtro={filtroTienda} dia={diaLima} revision={revision} />
+
       <div className="carta mb-5 p-4">
         <div className="flex flex-col gap-3 lg:flex-row">
           <div className="relative flex-1">
@@ -207,6 +211,7 @@ function Contenido({ perfil, diaLima }) {
               verTodo={verTodo}
               puedeMarcar={puedeMarcar}
               mandarWhatsApp={mandarWhatsApp}
+              registrar={registrar}
               marcandoId={marcandoId}
               onMarcar={marcarTarea}
             />
@@ -217,7 +222,7 @@ function Contenido({ perfil, diaLima }) {
   );
 }
 
-function TarjetaCumple({ cliente: c, diaLima, anio, verTodo, puedeMarcar, mandarWhatsApp, marcandoId, onMarcar }) {
+function TarjetaCumple({ cliente: c, diaLima, anio, verTodo, puedeMarcar, mandarWhatsApp, registrar, marcandoId, onMarcar }) {
   const avisos = useAvisos();
   const esHoy = c.dias_faltantes === 0;
   const edad = edadDesde(c.fecha_nacimiento, diaLima);
@@ -275,10 +280,7 @@ En Sfida estamos celebrando por adelantado tu cumpleaños 🎉 y queremos regala
    */
   const anotarEnvio = async () => {
     const campo = esHoy ? "saludo_cumple_anio" : "promo_enviada_anio";
-    const anotado = await registrarEnvio(c, esHoy ? ORIGEN.CUMPLE_SALUDO : ORIGEN.CUMPLE_CUPON, diaLima);
-    if (!anotado) {
-      avisos.error("El WhatsApp se abrió, pero no se pudo anotar en Reportes. Avisa al administrador.");
-    }
+    await registrar(c, esHoy ? ORIGEN.CUMPLE_SALUDO : ORIGEN.CUMPLE_CUPON);
     if (puedeMarcar && c[campo] !== anio) await onMarcar(c, campo);
   };
 

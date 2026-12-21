@@ -3,15 +3,8 @@
 import { supabase } from "./supabase";
 import { traerTodas } from "./db";
 
-/**
- * Tope de WhatsApp por día y por número de tienda.
- *
- * WhatsApp no banea por escribir mucho, sino porque mucha gente te bloquee o
- * te reporte en poco tiempo. Repartir los envíos en varios días es lo que
- * baja ese riesgo. Con ~118 clientes por tienda, 40 al día cubre toda la
- * cartera en tres días.
- */
-export const TOPE_DIARIO = 40;
+import { TOPE_DIARIO, contarPorTienda } from "./cupo";
+export { TOPE_DIARIO };
 
 /**
  * De dónde salió cada WhatsApp. Se guarda en la columna "origen" y es lo que
@@ -47,17 +40,12 @@ export function fechaHoyLima() {
  * Cuántos WhatsApp se abrieron hoy, agrupados por tienda.
  * @returns {Promise<Record<string, number>>}
  */
-export async function enviosDeHoyPorTienda() {
-  const filas = await traerTodas(() =>
-    supabase
-      .from("envios_whatsapp")
-      .select("tienda")
-      .eq("fecha", fechaHoyLima())
-      .order("tienda")
-  );
-  const conteo = {};
-  filas.forEach((f) => { conteo[f.tienda] = (conteo[f.tienda] || 0) + 1; });
-  return conteo;
+export async function enviosDeHoyPorTienda(fecha = fechaHoyLima(), tiendas) {
+  const filas = await traerTodas(() => {
+    const consulta = supabase.from("envios_whatsapp").select("tienda").eq("fecha", fecha);
+    return (tiendas ? consulta.in("tienda", tiendas) : consulta).order("tienda");
+  });
+  return contarPorTienda(filas);
 }
 
 /**

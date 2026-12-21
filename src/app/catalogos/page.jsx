@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useDiaLima } from "@/lib/useDiaLima";
 import { supabase } from "@/lib/supabase";
 import { traerTodas } from "@/lib/db";
-import { registrarEnvio, ORIGEN } from "@/lib/envios";
+import CupoDiario, { useRegistroDiario } from "@/components/CupoDiario";
+import { ORIGEN } from "@/lib/envios";
 import { TIENDAS } from "@/lib/peru-ubigeo";
 import {
   MESES, paraBuscar, telefonoLegible, enlaceWhatsApp, haceCuanto, telefonoEsValido,
@@ -38,7 +40,8 @@ function Contenido({ perfil }) {
   const avisos = useAvisos();
   const verTodo = veTodasLasTiendas(perfil);
   const puedeMarcar = puedeEditar(perfil);
-  const mandarWhatsApp = puedeEnviarWhatsApp(perfil);
+  const diaLima = useDiaLima();
+  const mandarWhatsApp = puedeEnviarWhatsApp(perfil) && diaLima;
 
   const [clientes, setClientes] = useState([]);
   const [envios, setEnvios] = useState({});
@@ -50,6 +53,7 @@ function Contenido({ perfil }) {
   const [mes, setMes] = useState(new Date().getMonth() + 1);
   const [anio] = useState(new Date().getFullYear());
   const [busqueda, setBusqueda] = useState("");
+  const { registrar, revision } = useRegistroDiario(diaLima);
   const [filtroTienda, setFiltroTienda] = useState("");
   const [estado, setEstado] = useState("no_enviados");
 
@@ -199,6 +203,8 @@ function Contenido({ perfil }) {
         )}
       </div>
 
+      <CupoDiario perfil={perfil} filtro={filtroTienda} dia={diaLima} revision={revision} />
+
       {/* Filtros */}
       <div className="carta mb-5 p-4">
         <div className="flex flex-col gap-3 lg:flex-row">
@@ -295,7 +301,7 @@ function Contenido({ perfil }) {
                       etiqueta="WhatsApp"
                       claseEtiqueta="hidden sm:inline"
                       className="btn-excel btn-sm shrink-0"
-                      alEnviar={() => registrarEnvio(c, ORIGEN.CATALOGO)}
+                      alEnviar={() => registrar(c, ORIGEN.CATALOGO)}
                     />
                   )}
                 </li>
